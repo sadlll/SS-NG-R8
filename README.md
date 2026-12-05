@@ -104,7 +104,7 @@ Then you could configure your apps to use socks5 proxy manual.
 
 ## Contributing
 
-Contributions must be available on a separately named branch based on the latest version of the main branch develop.
+Contributions must be available on a separately named branch based on the latest version of the main branch.
 
 ref: [GitFlow](http://nvie.com/posts/a-successful-git-branching-model/)
 
