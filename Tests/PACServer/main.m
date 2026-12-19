@@ -8,6 +8,7 @@ int main(int argc, const char **argv) {
         [defaults setVolatileDomain:@{
             USERDEFAULTS_PAC_SERVER_LISTEN_ADDRESS: @"127.0.0.1",
             USERDEFAULTS_PAC_SERVER_LISTEN_PORT: @48090,
+            @"LANPAC.ProbeDomain": @"mac.ts.net",
             @"LANPAC.Protocol": @"socks5", @"LANPAC.Port": @50000
         } forName:NSArgumentDomain];
         NSString *url = [ProxyConfHelper startPACServer:@"hi"];

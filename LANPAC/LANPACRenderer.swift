@@ -11,7 +11,7 @@ struct LANProxyEndpoint: Equatable {
 
 enum LANPACRenderer {
     // The generated abp.js is the atomic snapshot of both the rules and matcher.
-    // Only replace the template's proxy declaration, leaving rule text untouched.
+    // Replace the proxy declaration and optionally gate the entry point, leaving rule text untouched.
     static func lan(localPAC: String, host: String, endpoint: LANProxyEndpoint,
                     query: [String: String], domain: String = "", gated: Bool = false) -> String? {
         guard let declaration = localPAC.range(of: #"(?m)^var proxy = "[^"\n]*";"#,

@@ -37,6 +37,8 @@ for domain in first second; do
     cmp "$pac" "$tmp/body"
     fetch lan.pac
     grep -Fq 'var proxy = "SOCKS5 127.0.0.1:50000; SOCKS 127.0.0.1:50000; DIRECT;"' "$tmp/body"
+    fetch 'lan.pac?tailscale=1'
+    grep -Fq 'mac.ts.net' "$tmp/body"
     fetch 'lan.pac?protocol=socks&port=65000'
     grep -qi '^Cache-Control: no-cache' "$tmp/headers"
     grep -Fq 'var proxy = "SOCKS 127.0.0.1:65000; DIRECT;"' "$tmp/body"
