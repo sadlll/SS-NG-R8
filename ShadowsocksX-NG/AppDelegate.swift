@@ -31,13 +31,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     static func stopSSR(finish: @escaping()->()) {
+        UserDefaults.standard.set(false, forKey: USERDEFAULTS_SHADOWSOCKS_ON)
+        ProxyConfHelper.stopPACServer()
         StopSSLocal { (s) in
             StopPrivoxy { (ss) in
-                ProxyConfHelper.stopPACServer()
                 ProxyConfHelper.disableProxy("hi")
-                let defaults = UserDefaults.standard
-                defaults.set(false, forKey: USERDEFAULTS_SHADOWSOCKS_ON)
-                defaults.synchronize()
                 DispatchQueue.main.async {
                     finish()
                 }

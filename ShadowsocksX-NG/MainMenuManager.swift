@@ -94,6 +94,7 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
             USERDEFAULTS_PROXY_EXCEPTIONS: "127.0.0.1,localhost,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,timestamp.apple.com"
         ])
         
+        LANPACSharing(defaults: defaults).reconcile()
         let notifyCenter = NotificationCenter.default
         notifyCenter.addObserver(forName: NOTIFY_SERVER_PROFILES_CHANGED, object: nil, queue: nil) { (noti) in
             let profileMgr = ServerProfileManager.instance
@@ -115,18 +116,12 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
                 }
             }
         }
-        notifyCenter.addObserver(forName: NOTIFY_ADV_CONF_CHANGED, object: nil, queue: nil) { (noti) in
-            Network.refreshProxySession()
-            SyncSSLocal { (suce) in
-                MainMenuManager.applyConfig { (s) in
-                    self.refresh()
-                }
-            }
-        }
-        notifyCenter.addObserver(forName: NOTIFY_HTTP_CONF_CHANGED, object: nil, queue: nil) { (noti) in
-            SyncPrivoxy {
-                MainMenuManager.applyConfig { (s) in
-                    self.refresh()
+        for notification in [NOTIFY_ADV_CONF_CHANGED, NOTIFY_HTTP_CONF_CHANGED] {
+            notifyCenter.addObserver(forName: notification, object: nil, queue: .main) { _ in
+                LANPACSharing(defaults: .standard).reconcile()
+                Network.refreshProxySession()
+                SyncSSLocal { _ in
+                    MainMenuManager.applyConfig { _ in self.refresh() }
                 }
             }
         }
@@ -238,12 +233,10 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
         let defaults = UserDefaults.standard
         defaults.set(!defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON), forKey: USERDEFAULTS_SHADOWSOCKS_ON)
         defaults.synchronize()
-        MainMenuManager.applyConfig { (suc) in
-            SyncSSLocal { (s) in
-                DispatchQueue.main.async {
-                    finish(true)
-                }
-            }
+        if defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON) {
+            SyncSSLocal { _ in MainMenuManager.applyConfig(finish: finish) }
+        } else {
+            MainMenuManager.applyConfig(finish: finish)
         }
     }
     
@@ -267,10 +260,11 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
         let s5address = d.string(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_ADDRESS)
         let s5port = d.integer(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_PORT)
         
-        var command = "export ALL_PROXY=socks5://\(s5address ?? "127.0.0.1"):\(s5port);export no_proxy=localhost;"
+        var command = "export ALL_PROXY=socks5://\(localProxyHost(s5address ?? "")):\(s5port);export no_proxy=localhost;"
         
         if d.bool(forKey: USERDEFAULTS_LOCAL_HTTP_ON) {
-            if let a = address {
+            if let address {
+                let a = localProxyHost(address)
                 command = "export http_proxy=http://\(a):\(port);export https_proxy=http://\(a):\(port);"
             } else {
                 makeToast("Export Command Copied Failed.".localized)
@@ -774,42 +768,25 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
     
     static func applyConfig(finish: @escaping(_ success: Bool)->()) {
         let defaults = UserDefaults.standard
-        let isOn = defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON)
-        let mode = defaults.string(forKey: USERDEFAULTS_SHADOWSOCKS_RUNNING_MODE)
-        
-        if isOn {
-            StartSSLocal { (s) in
-                if s {
-                    StartPrivoxy { (ss) in
-                        if ss {
-                            if mode == "auto" {
-                                ProxyConfHelper.disableProxy("hi")
-                                DispatchQueue.main.asyncAfter(deadline: DispatchTime.now()+0.5) {
-                                    ProxyConfHelper.enablePACProxy("hi")
-                                }
-                            } else if mode == "global" {
-                                ProxyConfHelper.disableProxy("hi")
-                                ProxyConfHelper.enableGlobalProxy()
-                            } else if mode == "manual" {
-                                ProxyConfHelper.disableProxy("hi")
-                            } else if mode == "whiteList" {
-                                ProxyConfHelper.disableProxy("hi")
-                                ProxyConfHelper.enableWhiteListProxy()//新白名单基于GlobalMode
-                            }
-                            finish(true)
-                        } else {
-                            finish(false)
-                        }
-                    }
-                } else {
-                    finish(false)
-                }
-            }
-        } else {
-            AppDelegate.stopSSR {
-                finish(true)
-            }
+        guard defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON) else {
+            AppDelegate.stopSSR { finish(true) }
+            return
         }
+
+        // Changing macOS proxy settings must not interrupt an active LAN PAC listener.
+        if LANPACSharing(defaults: defaults).shouldRunPAC {
+            _ = ProxyConfHelper.startPACServer("hi")
+        } else {
+            ProxyConfHelper.stopPACServer()
+        }
+        ProxyConfHelper.disableProxy("hi")
+        switch defaults.string(forKey: USERDEFAULTS_SHADOWSOCKS_RUNNING_MODE) {
+        case "auto": ProxyConfHelper.enablePACProxy("hi")
+        case "global": ProxyConfHelper.enableGlobalProxy()
+        case "whiteList": ProxyConfHelper.enableWhiteListProxy()
+        default: break
+        }
+        finish(true)
     }
     
     @IBAction func quitApp(_ sender: NSMenuItem) {

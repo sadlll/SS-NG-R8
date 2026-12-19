@@ -133,14 +133,9 @@ GCDWebServer *webServer = nil;
 }
 
 + (void)enablePACProxy:(NSString*) PACFilePath {
-    //start server here and then using the string next line
-    //next two lines can open gcdwebserver and work around pac file
-    NSString *PACURLString = [self startPACServer: PACFilePath];//hi 可以切换成定制pac文件路径来达成使用定制文件路径
-    NSURL* url = [NSURL URLWithString: PACURLString];
-//    NSString* urlString = [NSString stringWithFormat:@"%@/.ShadowsocksX-NG/gfwlist.js", NSHomeDirectory()];
-//    NSURL* url = [NSURL fileURLWithPath:urlString];
-
-    NSMutableArray* args = [@[@"--mode", @"auto", @"--pac-url", [url absoluteString]]mutableCopy];
+    NSString *url = [self startPACServer:PACFilePath];
+    if (!url) return;
+    NSMutableArray* args = [@[@"--mode", @"auto", @"--pac-url", url]mutableCopy];
     
     [self addArguments4ManualSpecifyNetworkServices:args];
     [self callHelper:args];
@@ -161,7 +156,6 @@ GCDWebServer *webServer = nil;
     
     [self addArguments4ManualSpecifyNetworkServices:args];
     [self callHelper:args];
-    [self stopPACServer];
 }
 
 + (void)enableWhiteListProxy {
@@ -180,28 +174,17 @@ GCDWebServer *webServer = nil;
     
     [self addArguments4ManualSpecifyNetworkServices:args];
     [self callHelper:args];
-    [self stopPACServer];
 }
 
 + (void)disableProxy:(NSString*) PACFilePath {
     NSMutableArray* args = [@[@"--mode", @"off"]mutableCopy];
     [self addArguments4ManualSpecifyNetworkServices:args];
     [self callHelper:args];
-    [self stopPACServer];
 }
 
 + (NSString*)startPACServer:(NSString*) PACFilePath {
     NSString *directory = [NSHomeDirectory() stringByAppendingPathComponent:@".ShadowsocksX-NG"];
     NSString *rules = [directory stringByAppendingPathComponent:@"gfwlist.js"];
-    NSString *routerPath = @"/proxy.pac";
-    [self stopPACServer];
-    webServer = [[GCDWebServer alloc] init];
-    [self addPACRoute:routerPath file:rules lan:NO];
-    [self addPACRoute:@"/lan.pac" file:rules lan:YES];
-    if (![PACFilePath isEqualToString:@"hi"]) {
-        routerPath = [@"/" stringByAppendingString:PACFilePath];
-        [self addPACRoute:routerPath file:[directory stringByAppendingPathComponent:PACFilePath] lan:NO];
-    }
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString * address = [defaults stringForKey:USERDEFAULTS_PAC_SERVER_LISTEN_ADDRESS];
     NSInteger port = [defaults integerForKey:USERDEFAULTS_PAC_SERVER_LISTEN_PORT];
@@ -215,9 +198,28 @@ GCDWebServer *webServer = nil;
     // from other hosts on the LAN via the configured address.
     BOOL bindToLocalhost = [address isEqualToString:@"127.0.0.1"] || [address isEqualToString:@"localhost"];
 
-    [webServer startWithOptions:@{GCDWebServerOption_BindToLocalhost:@(bindToLocalhost), GCDWebServerOption_Port:@(port)} error:nil];
-
-    return [NSString stringWithFormat:@"http://%@:%ld%@",address,(long)port,routerPath];
+    static BOOL localOnly;
+    static NSString *currentPath;
+    NSString *routerPath = [PACFilePath isEqualToString:@"hi"] ? @"/proxy.pac" : [@"/" stringByAppendingString:PACFilePath];
+    if (!webServer.isRunning || webServer.port != port || bindToLocalhost != localOnly ||
+        ![currentPath isEqualToString:routerPath]) {
+        [self stopPACServer];
+        webServer = [[GCDWebServer alloc] init];
+        [self addPACRoute:@"/proxy.pac" file:rules lan:NO];
+        [self addPACRoute:@"/lan.pac" file:rules lan:YES];
+        if (![PACFilePath isEqualToString:@"hi"]) {
+            [self addPACRoute:routerPath file:[directory stringByAppendingPathComponent:PACFilePath] lan:NO];
+        }
+        localOnly = bindToLocalhost;
+        currentPath = routerPath;
+        NSError *error = nil;
+        if (![webServer startWithOptions:@{GCDWebServerOption_BindToLocalhost:@(bindToLocalhost),
+                                           GCDWebServerOption_Port:@(port)} error:&error]) {
+            NSLog(@"Failed to start PAC server: %@", error);
+            return nil;
+        }
+    }
+    return [NSString stringWithFormat:@"http://127.0.0.1:%ld%@", (long)port, routerPath];
 }
 
 + (void)addPACRoute:(NSString *)path file:(NSString *)file lan:(BOOL)lan {
