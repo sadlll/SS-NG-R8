@@ -15,10 +15,10 @@ final class LANPACEntranceTests: XCTestCase {
         XCTAssertEqual(entrances.map(\.host), ["192.168.1.2", "10.0.0.3", "100.65.1.2", "mac.ts.net"])
         for entrance in entrances {
             let links = entrance.links(serverPort: 65535, endpoint: LANProxyEndpoint(), gated: true,
-                                       httpPort: 1087, socksPort: 1086)
+                                       portFor: { $0 == .http ? 1087 : 1086 })
             let base = "http://\(entrance.host):65535/lan.pac"
             XCTAssertEqual(links.first?.url.absoluteString, base)
-            for (scheme, port) in [("http", 1087), ("socks5", 1086)] {
+            for (scheme, port) in [("http", 1087), ("socks5", 1086), ("socks", 1086)] {
                 for gate in [0, 1] {
                     XCTAssertTrue(links.contains {
                         $0.url.absoluteString == "\(base)?protocol=\(scheme)&port=\(port)&tailscale=\(gate)"

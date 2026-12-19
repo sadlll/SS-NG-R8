@@ -291,7 +291,9 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
 
     @IBAction func openLANPAC(_ sender: NSMenuItem) {
         if lanPACController?.window?.isVisible != true {
-            let controller = LANPACWindowController(defaults: .standard) { LANPACDiscovery.refresh($0) }
+            let controller = LANPACWindowController(defaults: .standard, ensureServer: {
+                ProxyConfHelper.startPACServer() != nil
+            }) { LANPACDiscovery.refresh($0) }
             controller.copyLink = { [weak self] in self?.copyPACLink($0) }
             controller.showQR = { [weak self] in self?.presentQR($0, title: "LAN PAC".localized) }
             lanPACController = controller
@@ -317,6 +319,10 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
             guard sharing.enabled, sharing.shouldRunPAC,
                   let url = entrances.first.flatMap({ sharing.links(for: $0).first?.url }) else {
                 self.makeToast("No LAN PAC link available.".localized)
+                return
+            }
+            guard ProxyConfHelper.startPACServer() != nil else {
+                self.makeToast(LANPACWindowController.serverError)
                 return
             }
             self.copyPACLink(url)
@@ -815,19 +821,20 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
         }
 
         // Changing macOS proxy settings must not interrupt an active LAN PAC listener.
-        if LANPACSharing(defaults: defaults).shouldRunPAC {
-            _ = ProxyConfHelper.startPACServer("hi")
-        } else {
-            ProxyConfHelper.stopPACServer()
+        let required = LANPACSharing(defaults: defaults).shouldRunPAC
+        let url = required ? ProxyConfHelper.startPACServer() : nil
+        if !required { ProxyConfHelper.stopPACServer() }
+        if required && url == nil {
+            postUserNotification(title: LANPACWindowController.serverError)
         }
-        ProxyConfHelper.disableProxy("hi")
+        ProxyConfHelper.disableProxy()
         switch defaults.string(forKey: USERDEFAULTS_SHADOWSOCKS_RUNNING_MODE) {
-        case "auto": ProxyConfHelper.enablePACProxy("hi")
+        case "auto": if let url { ProxyConfHelper.enablePACProxy(url) }
         case "global": ProxyConfHelper.enableGlobalProxy()
         case "whiteList": ProxyConfHelper.enableWhiteListProxy()
         default: break
         }
-        finish(true)
+        finish(!required || url != nil)
     }
     
     @IBAction func quitApp(_ sender: NSMenuItem) {
@@ -887,6 +894,29 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
             speedItem.length = 70
         } else {
             speedItem.length = NSStatusItem.variableLength
+        }
+    }
+}
+
+extension Mode {
+    static func switchTo(_ mode: Mode) {
+        let defaults = UserDefaults.standard
+        let change = mode.select(in: defaults)
+        guard change != .unchanged else { return }
+
+        func apply() {
+            MainMenuManager.applyConfig { _ in
+                NotificationCenter.default.post(name: NOTIFY_UPDATE_RUNNING_MODE_MENU, object: nil)
+            }
+        }
+
+        // Only ss-local consumes the ACL launch argument. Privoxy stays connected.
+        if change == .reloadSSLocal && defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON),
+           ServerProfileManager.instance.getActiveProfile() != nil {
+            _ = generateSSLocalLauchAgentPlist()
+            ReloadConfSSLocal { _ in apply() }
+        } else {
+            apply()
         }
     }
 }

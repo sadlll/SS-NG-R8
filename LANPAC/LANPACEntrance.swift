@@ -52,7 +52,7 @@ struct LANPACEntrance {
     }
 
     func links(serverPort: Int, endpoint: LANProxyEndpoint, gated: Bool,
-               httpPort: Int, socksPort: Int) -> [LANPACLink] {
+               portFor: (LANProxyProtocol) -> Int) -> [LANPACLink] {
         var components = URLComponents()
         components.scheme = "http"
         components.host = host
@@ -60,8 +60,8 @@ struct LANPACEntrance {
         components.path = "/lan.pac"
         guard let url = components.url else { return [] }
         var links = [LANPACLink(url: url, endpoint: endpoint, gated: gated)]
-        for scheme in [LANProxyProtocol.http, .socks5, .socks] {
-            let port = scheme == .http ? httpPort : socksPort
+        for scheme in LANProxyProtocol.allCases {
+            let port = portFor(scheme)
             let proxy = LANProxyEndpoint(protocol: scheme, port: port)
             for gate in [false, true] {
                 components.queryItems = [URLQueryItem(name: "protocol", value: scheme.rawValue),

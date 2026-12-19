@@ -1,6 +1,6 @@
 import Foundation
 
-enum LANProxyProtocol: String {
+enum LANProxyProtocol: String, CaseIterable {
     case http, socks5, socks
 }
 

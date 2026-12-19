@@ -1,11 +1,13 @@
 import Cocoa
 
 final class LANPACWindowController: NSWindowController, NSTextFieldDelegate {
+    static var serverError: String { "Cannot start PAC server. Check the PAC port in Advanced Settings.".localized }
+    private let ensureServer: () -> Bool
     private let sharing: LANPACSharing
     private let toggle = NSButton(checkboxWithTitle: "LAN PAC Sharing".localized, target: nil, action: nil)
     private let stack = NSStackView()
 
-    private let schemes: [LANProxyProtocol] = [.http, .socks5, .socks]
+    private let schemes = LANProxyProtocol.allCases
     private let scheme = NSPopUpButton()
     private let port = NSTextField()
     private let gate = NSButton(checkboxWithTitle: "Require Tailscale for proxy routing".localized, target: nil, action: nil)
@@ -23,7 +25,8 @@ final class LANPACWindowController: NSWindowController, NSTextFieldDelegate {
     typealias Discovery = (@escaping (TailscaleSelf, [LANPACEntrance]) -> Void) -> Void
     private let discover: Discovery
 
-    init(defaults: UserDefaults, discover: @escaping Discovery) {
+    init(defaults: UserDefaults, ensureServer: @escaping () -> Bool, discover: @escaping Discovery) {
+        self.ensureServer = ensureServer
         self.discover = discover
         sharing = LANPACSharing(defaults: defaults)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 550),
@@ -111,10 +114,10 @@ final class LANPACWindowController: NSWindowController, NSTextFieldDelegate {
     func controlTextDidChange(_ obj: Notification) { updateDNS() }
 
     @objc private func updateDNS() {
-        let missing = gate.state == .on && magicDNS == nil &&
+        let missing = magicDNS == nil &&
             probe.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         dns.textColor = missing ? .systemOrange : .secondaryLabelColor
-        dns.stringValue = missing ? "No MagicDNS detected. Enable Tailscale and MagicDNS or enter a probe domain.".localized
+        dns.stringValue = missing ? "No MagicDNS detected. Gated links can only check the client IP. Enter a probe domain.".localized
             : "MagicDNS • " + (magicDNS ?? "Unavailable".localized)
     }
 
@@ -130,6 +133,7 @@ final class LANPACWindowController: NSWindowController, NSTextFieldDelegate {
     @objc private func apply() {
         let scheme = schemes[scheme.indexOfSelectedItem]
         let endpoint = LANProxyEndpoint(protocol: scheme, port: Int(port.stringValue) ?? 0)
+        let listenersChanged = toggle.state == .on && (!sharing.enabled || endpoint != sharing.endpoint)
         guard sharing.accepts(endpoint),
               sharing.save(enabled: toggle.state == .on, endpoint: endpoint) else {
             toggle.state = sharing.enabled ? .on : .off
@@ -140,7 +144,11 @@ final class LANPACWindowController: NSWindowController, NSTextFieldDelegate {
         saved.enabled = gate.state == .on
         saved.domain = probe.stringValue
         saved.save(to: sharing.defaults)
-        settingsChanged()
+        if listenersChanged {
+            settingsChanged()
+        } else {
+            renderLinks()
+        }
     }
 
     private func settingsChanged() {
@@ -168,6 +176,12 @@ final class LANPACWindowController: NSWindowController, NSTextFieldDelegate {
                 : !sharing.shouldRunPAC ? "Turn on Shadowsocks first.".localized
                 : "No network addresses found. Check Wi-Fi or Tailscale and refresh.".localized
             rows.addArrangedSubview(NSTextField(labelWithString: message))
+            return
+        }
+        guard ensureServer() else {
+            let failure = NSTextField(labelWithString: Self.serverError)
+            failure.textColor = .systemRed
+            rows.addArrangedSubview(failure)
             return
         }
         for entrance in entrances {
@@ -210,7 +224,7 @@ extension LANPACSharing {
     func links(for entrance: LANPACEntrance) -> [LANPACLink] {
         entrance.links(serverPort: defaults.integer(forKey: USERDEFAULTS_PAC_SERVER_LISTEN_PORT),
                        endpoint: endpoint, gated: LANPACGate(defaults: defaults).enabled,
-                       httpPort: port(for: .http), socksPort: port(for: .socks))
+                       portFor: port(for:))
     }
 }
 

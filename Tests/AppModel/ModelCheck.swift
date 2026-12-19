@@ -61,6 +61,17 @@ enum ModelCheck {
         profile.password = "edited-test-only"
         precondition(profile.currentProxyTestResult == nil)
         precondition(profile.proxyTestSummary.isEmpty)
+        let suite = UUID().uuidString
+        let modes = UserDefaults(suiteName: suite)!
+        defer { modes.removePersistentDomain(forName: suite) }
+        modes.set(true, forKey: USERDEFAULTS_SHADOWSOCKS_ON)
+        precondition(Mode.PAC.select(in: modes) == .systemOnly)
+        precondition(Mode.GLOBAL.select(in: modes) == .systemOnly)
+        precondition(Mode.MANUAL.select(in: modes) == .systemOnly)
+        precondition(Mode.WHITELIST.select(in: modes) == .reloadSSLocal)
+        precondition(Mode.ACLAUTO.select(in: modes) == .reloadSSLocal)
+        precondition(Mode.ACLAUTO.select(in: modes) == .unchanged)
+        precondition(Mode.PAC.select(in: modes) == .reloadSSLocal)
         checkLANPACWindow()
         print("App model check passed: localized menu text, per-profile results, invalidation and ZeroTier persistence")
     }

@@ -14,13 +14,13 @@
 
 + (void)install;
 
-+ (void)enablePACProxy:(NSString*) PACFilePath;
++ (void)enablePACProxy:(nonnull NSString*)url;
 
 + (void)enableGlobalProxy;
 
-+ (void)disableProxy:(NSString*) PACFilePath;
++ (void)disableProxy;
 
-+ (NSString*)startPACServer:(NSString*) PACFilePath;
++ (nullable NSString*)startPACServer;
 
 + (void)stopPACServer;
 

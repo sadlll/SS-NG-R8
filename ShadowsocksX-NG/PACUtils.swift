@@ -13,179 +13,41 @@ let OldErrorPACRulesDirPath = NSHomeDirectory() + "/.ShadowsocksX-NE/"
 
 let PACRulesDirPath = NSHomeDirectory() + "/.ShadowsocksX-NG/"
 let PACUserRuleFilePath = PACRulesDirPath + "user-rule.txt"
-let PACFilePath = PACRulesDirPath + "gfwlist.js"
 let GFWListFilePath = PACRulesDirPath + "gfwlist.txt"
 
 let ACLWhiteListFilePath = PACRulesDirPath + "chn.acl"
 let ACLBackCHNFilePath = PACRulesDirPath + "backchn.acl"
 let ACLGFWListFilePath = PACRulesDirPath + "gfwlist.acl"
 
-// Because of LocalSocks5.ListenPort may be changed
 func SyncPac() {
-    var needGenerate = false
-    
-    let nowSocks5Port = UserDefaults.standard.integer(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_PORT)
-    let oldSocks5Port = UserDefaults.standard.integer(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_PORT_OLD)
-    if nowSocks5Port != oldSocks5Port {
-        needGenerate = true
-        UserDefaults.standard.set(nowSocks5Port, forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_PORT_OLD)
-        UserDefaults.standard.synchronize()
-    }
-    
-    let fileMgr = FileManager.default
-    if !fileMgr.fileExists(atPath: PACRulesDirPath) {
-        needGenerate = true
-    } else {
-        if let oldSha1Sum = UserDefaults.standard.object(forKey: USERDEFAULTS_SERVERS_USER_RULE_FILE_SHA1) as? String {
-            let newSha1 = getFileSHA1Sum(PACUserRuleFilePath)
-            if newSha1 != oldSha1Sum {
-                needGenerate = true
-                UserDefaults.standard.set(newSha1, forKey: USERDEFAULTS_SERVERS_USER_RULE_FILE_SHA1)
-                UserDefaults.standard.synchronize()
-            }
-        } else {
-            UserDefaults.standard.set(getFileSHA1Sum(PACUserRuleFilePath), forKey: USERDEFAULTS_SERVERS_USER_RULE_FILE_SHA1)
-            UserDefaults.standard.synchronize()
-        }
-    }
-    
-    if !fileMgr.fileExists(atPath: ACLWhiteListFilePath) && !fileMgr.fileExists(atPath: ACLBackCHNFilePath) {
-        needGenerate = true
-    }
-    
-    if needGenerate {
-        if !GeneratePACFile() {
-            NSLog("GeneratePACFile failed!")
-        }
-    }
+    if !GeneratePACFile() { NSLog("GeneratePACFile failed!") }
 }
-
 
 func GeneratePACFile() -> Bool {
     let fileMgr = FileManager.default
-    // Maker the dir if rulesDirPath is not exesited.
-    if !fileMgr.fileExists(atPath: PACRulesDirPath) {
-        if fileMgr.fileExists(atPath: OldErrorPACRulesDirPath) {
-            try! fileMgr.moveItem(atPath: OldErrorPACRulesDirPath, toPath: PACRulesDirPath)
-        } else {
-            try! fileMgr.createDirectory(atPath: PACRulesDirPath
-                , withIntermediateDirectories: true, attributes: nil)
-        }
-    }
-    
-    // If gfwlist.txt is not exsited, copy from bundle
-    if !fileMgr.fileExists(atPath: GFWListFilePath) {
-        let src = Bundle.main.path(forResource: "gfwlist", ofType: "txt")
-        try! fileMgr.copyItem(atPath: src!, toPath: GFWListFilePath)
-    }
-    
-    // If user-rule.txt is not exsited, copy from bundle
-    if !fileMgr.fileExists(atPath: PACUserRuleFilePath) {
-        let src = Bundle.main.path(forResource: "user-rule", ofType: "txt")
-        try! fileMgr.copyItem(atPath: src!, toPath: PACUserRuleFilePath)
-    }
-    
-    // If chn.acl is not exsited, copy from bundle
-    if !fileMgr.fileExists(atPath: ACLWhiteListFilePath) {
-        let src = Bundle.main.path(forResource: "chn", ofType: "acl")
-        try! fileMgr.copyItem(atPath: src!, toPath: ACLWhiteListFilePath)
-    }
-    
-    // If backchn is not exsited, copy from bundle
-    if !fileMgr.fileExists(atPath: ACLBackCHNFilePath) {
-        let src = Bundle.main.path(forResource: "backchn", ofType: "acl")
-        try! fileMgr.copyItem(atPath: src!, toPath: ACLBackCHNFilePath)
-
-    }
-    // If chn.acl
-    if !fileMgr.fileExists(atPath: ACLGFWListFilePath) {
-        let src = Bundle.main.path(forResource: "gfwlist", ofType: "acl")
-        try! fileMgr.copyItem(atPath: src!, toPath: ACLGFWListFilePath)
-        
-    }
-    
-    let socks5Port = UserDefaults.standard.integer(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_PORT)
-    let socks5IP = localProxyHost(UserDefaults.standard.string(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_ADDRESS) ?? "")
-    
     do {
-        let gfwlist = try String(contentsOfFile: GFWListFilePath, encoding: String.Encoding.utf8)
-        if let data = Data(base64Encoded: gfwlist, options: .ignoreUnknownCharacters) {
-            let str = String(data: data, encoding: String.Encoding.utf8)
-            var lines = str!.components(separatedBy: CharacterSet.newlines)
-            
-            do {
-                UserDefaults.standard.set(getFileSHA1Sum(PACUserRuleFilePath), forKey: USERDEFAULTS_SERVERS_USER_RULE_FILE_SHA1)
-                UserDefaults.standard.synchronize()
-                let userRuleStr = try String(contentsOfFile: PACUserRuleFilePath, encoding: String.Encoding.utf8)
-                let userRuleLines = userRuleStr.components(separatedBy: CharacterSet.newlines)
-                
-                lines = userRuleLines + lines.filter { (line) in
-                    // 如果用户为相同的网址提供相同的规则，则忽略来自gwf的规则
-                    var i = line.startIndex
-                    while i < line.endIndex {
-                        if line[i] == "@" || line[i] == "|" {
-                            i = line.index(after: i)
-                            continue
-                        }
-                        break
-                    }
-                    if i == line.startIndex {
-                        return !userRuleLines.contains(line)
-                    }
-                    return !userRuleLines.contains(String(line[i...]))
-                }
-                ACLFromUserRule(userRuleLines: userRuleLines)
-            } catch {
-                NSLog("Not found user-rule.txt")
-            }
-            
-            // Filter empty and comment lines
-            lines = lines.filter({ (s: String) -> Bool in
-                if s.isEmpty {
-                    return false
-                }
-                let c = s[s.startIndex]
-                if c == "!" || c == "[" {
-                    return false
-                }
-                return true
-            })
-            
-            do {
-                // rule lines to json array
-                let rulesJsonData: Data
-                    = try JSONSerialization.data(withJSONObject: lines, options: .prettyPrinted)
-                let rulesJsonStr = String(data: rulesJsonData, encoding: String.Encoding.utf8)
-                
-                // Get raw pac js
-                let jsPath = Bundle.main.url(forResource: "abp", withExtension: "js")
-                let jsData = try? Data(contentsOf: jsPath!)
-                var jsStr = String(data: jsData!, encoding: String.Encoding.utf8)
-                
-                // Replace rules placeholder in pac js
-                jsStr = jsStr!.replacingOccurrences(of: "__RULES__"
-                    , with: rulesJsonStr!)
-                // Replace __SOCKS5PORT__ palcholder in pac js
-                jsStr = jsStr!.replacingOccurrences(of: "__SOCKS5PORT__"
-                    , with: "\(socks5Port)")
-                // Replace __SOCKS5IP__ placeholder in pac js
-                let result = jsStr!.replacingOccurrences(of: "__SOCKS5IP__"
-                    , with: socks5IP)
-                
-                // Write the pac js to file.
-                try result.data(using: String.Encoding.utf8)?
-                    .write(to: URL(fileURLWithPath: PACFilePath), options: .atomic)
-                
-                return true
-            } catch {
-                
+        if !fileMgr.fileExists(atPath: PACRulesDirPath) {
+            if fileMgr.fileExists(atPath: OldErrorPACRulesDirPath) {
+                try fileMgr.moveItem(atPath: OldErrorPACRulesDirPath, toPath: PACRulesDirPath)
+            } else {
+                try fileMgr.createDirectory(atPath: PACRulesDirPath, withIntermediateDirectories: true)
             }
         }
-        
+        let resources = [GFWListFilePath, PACUserRuleFilePath, ACLWhiteListFilePath, ACLBackCHNFilePath, ACLGFWListFilePath]
+        for path in resources where !fileMgr.fileExists(atPath: path) {
+            let name = URL(fileURLWithPath: path).lastPathComponent
+            guard let source = Bundle.main.path(forResource: name, ofType: nil) else { return false }
+            try fileMgr.copyItem(atPath: source, toPath: path)
+        }
     } catch {
-        NSLog("Not found gfwlist.txt")
+        NSLog("Cannot initialize PAC rules: %@", error.localizedDescription)
+        return false
     }
-    return false
+    guard PACServer.localPAC() != nil else { return false }
+    if let rules = try? String(contentsOfFile: PACUserRuleFilePath, encoding: .utf8) {
+        ACLFromUserRule(userRuleLines: rules.components(separatedBy: .newlines))
+    }
+    return true
 }
 
 func UpdatePACFromGFWList(finish:@escaping()->()) {

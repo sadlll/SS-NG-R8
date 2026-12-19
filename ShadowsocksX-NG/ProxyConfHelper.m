@@ -132,8 +132,7 @@ GCDWebServer *webServer = nil;
     }
 }
 
-+ (void)enablePACProxy:(NSString*) PACFilePath {
-    NSString *url = [self startPACServer:PACFilePath];
++ (void)enablePACProxy:(NSString*)url {
     if (!url) return;
     NSMutableArray* args = [@[@"--mode", @"auto", @"--pac-url", url]mutableCopy];
     
@@ -176,42 +175,26 @@ GCDWebServer *webServer = nil;
     [self callHelper:args];
 }
 
-+ (void)disableProxy:(NSString*) PACFilePath {
++ (void)disableProxy {
     NSMutableArray* args = [@[@"--mode", @"off"]mutableCopy];
     [self addArguments4ManualSpecifyNetworkServices:args];
     [self callHelper:args];
 }
 
-+ (NSString*)startPACServer:(NSString*) PACFilePath {
-    NSString *directory = [NSHomeDirectory() stringByAppendingPathComponent:@".ShadowsocksX-NG"];
-    NSString *rules = [directory stringByAppendingPathComponent:@"gfwlist.js"];
++ (nullable NSString*)startPACServer {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    NSString * address = [defaults stringForKey:USERDEFAULTS_PAC_SERVER_LISTEN_ADDRESS];
     NSInteger port = [defaults integerForKey:USERDEFAULTS_PAC_SERVER_LISTEN_PORT];
     if (port < 1 || port > UINT16_MAX) port = 8090;
 
-    if (address.length == 0) {
-        address = @"127.0.0.1";
-    }
-    // Bind to localhost only when the configured address is a loopback address;
-    // otherwise bind to all interfaces (0.0.0.0) so the PAC file is reachable
-    // from other hosts on the LAN via the configured address.
-    BOOL bindToLocalhost = [address isEqualToString:@"127.0.0.1"] || [address isEqualToString:@"localhost"];
-
+    // A legacy wildcard address must never opt the user into sharing.
+    BOOL bindToLocalhost = ![defaults boolForKey:@"LANPAC.Enabled"];
     static BOOL localOnly;
-    static NSString *currentPath;
-    NSString *routerPath = [PACFilePath isEqualToString:@"hi"] ? @"/proxy.pac" : [@"/" stringByAppendingString:PACFilePath];
-    if (!webServer.isRunning || webServer.port != port || bindToLocalhost != localOnly ||
-        ![currentPath isEqualToString:routerPath]) {
+    if (!webServer.isRunning || webServer.port != port || bindToLocalhost != localOnly) {
         [self stopPACServer];
         webServer = [[GCDWebServer alloc] init];
-        [self addPACRoute:@"/proxy.pac" file:rules lan:NO];
-        [self addPACRoute:@"/lan.pac" file:rules lan:YES];
-        if (![PACFilePath isEqualToString:@"hi"]) {
-            [self addPACRoute:routerPath file:[directory stringByAppendingPathComponent:PACFilePath] lan:NO];
-        }
+        [self addPACRoute:@"/proxy.pac" lan:NO];
+        [self addPACRoute:@"/lan.pac" lan:YES];
         localOnly = bindToLocalhost;
-        currentPath = routerPath;
         NSError *error = nil;
         if (![webServer startWithOptions:@{GCDWebServerOption_BindToLocalhost:@(bindToLocalhost),
                                            GCDWebServerOption_Port:@(port)} error:&error]) {
@@ -219,13 +202,13 @@ GCDWebServer *webServer = nil;
             return nil;
         }
     }
-    return [NSString stringWithFormat:@"http://127.0.0.1:%ld%@", (long)port, routerPath];
+    return [NSString stringWithFormat:@"http://127.0.0.1:%ld/proxy.pac", (long)port];
 }
 
-+ (void)addPACRoute:(NSString *)path file:(NSString *)file lan:(BOOL)lan {
++ (void)addPACRoute:(NSString *)path lan:(BOOL)lan {
     [webServer addHandlerForMethod:@"GET" path:path requestClass:GCDWebServerRequest.class
                      processBlock:^GCDWebServerResponse *(GCDWebServerRequest *request) {
-        NSData *data = [NSData dataWithContentsOfFile:file];
+        NSData *data = [PACServer localPAC];
         if (!data) return [GCDWebServerResponse responseWithStatusCode:404];
         if (lan) {
             char host[NI_MAXHOST];

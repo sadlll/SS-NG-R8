@@ -144,7 +144,7 @@
 "Saved links" = "Saved links";
 "Other protocols require a reachable proxy on the indicated port." = "Other protocols require a reachable proxy on the indicated port.";
 "Sharing opens the PAC and selected proxy ports on all interfaces without authentication. Avoid public Wi-Fi. Allow incoming connections through the macOS firewall on trusted networks." = "Sharing opens the PAC and selected proxy ports on all interfaces without authentication. Avoid public Wi-Fi. Allow incoming connections through the macOS firewall on trusted networks.";
-"No MagicDNS detected. Enable Tailscale and MagicDNS or enter a probe domain." = "No MagicDNS detected. Enable Tailscale and MagicDNS or enter a probe domain.";
+"No MagicDNS detected. Gated links can only check the client IP. Enter a probe domain." = "No MagicDNS detected. Gated links can only check the client IP. Enter a probe domain.";
 "Unavailable" = "Unavailable";
 "Choose a free port from 1 to 65535." = "Choose a free port from 1 to 65535.";
 "Enable LAN PAC Sharing to get links." = "Enable LAN PAC Sharing to get links.";
@@ -158,3 +158,4 @@
 "No LAN PAC link available." = "No LAN PAC link available.";
 "LAN PAC link copied." = "LAN PAC link copied.";
 "Copy failed." = "Copy failed.";
+"Cannot start PAC server. Check the PAC port in Advanced Settings." = "Cannot start PAC server. Check the PAC port in Advanced Settings.";

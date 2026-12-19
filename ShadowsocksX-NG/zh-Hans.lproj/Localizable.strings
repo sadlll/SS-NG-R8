@@ -180,7 +180,7 @@
 "Saved links" = "已保存的链接";
 "Other protocols require a reachable proxy on the indicated port." = "其他协议需要在指定端口上有可访问的代理服务。";
 "Sharing opens the PAC and selected proxy ports on all interfaces without authentication. Avoid public Wi-Fi. Allow incoming connections through the macOS firewall on trusted networks." = "共享会在所有网络接口开放 PAC 和所选代理的端口，无需身份验证。请勿在公共 Wi-Fi 下开启共享。在可信网络中，请允许应用通过 macOS 防火墙接收入站连接。";
-"No MagicDNS detected. Enable Tailscale and MagicDNS or enter a probe domain." = "未检测到 MagicDNS。请开启 Tailscale 和 MagicDNS，或填写探测域名。";
+"No MagicDNS detected. Gated links can only check the client IP. Enter a probe domain." = "未检测到 MagicDNS。门控链接只能检查设备 IP，请填写探测域名。";
 "Unavailable" = "不可用";
 "Choose a free port from 1 to 65535." = "请输入 1 到 65535 之间未被占用的端口。";
 "Enable LAN PAC Sharing to get links." = "请先开启局域网 PAC 共享以获取链接。";
@@ -194,3 +194,4 @@
 "No LAN PAC link available." = "暂无可用的局域网 PAC 链接。";
 "LAN PAC link copied." = "已复制局域网 PAC 链接。";
 "Copy failed." = "复制失败。";
+"Cannot start PAC server. Check the PAC port in Advanced Settings." = "无法启动 PAC 服务，请检查高级设置中的 PAC 端口。";

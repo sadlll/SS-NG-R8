@@ -36,7 +36,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ProxyConfHelper.stopPACServer()
         StopSSLocal { (s) in
             StopPrivoxy { (ss) in
-                ProxyConfHelper.disableProxy("hi")
+                ProxyConfHelper.disableProxy()
                 DispatchQueue.main.async {
                     finish()
                 }

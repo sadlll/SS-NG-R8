@@ -14,11 +14,8 @@ xcrun clang -fobjc-arc -mmacosx-version-min=14.0 -include Cocoa/Cocoa.h \
   "$server"/*/*.m ShadowsocksX-NG/ProxyConfHelper.m Tests/PACServer/main.m \
   "$tmp/renderer.o" -L/usr/lib/swift -framework Cocoa -framework CFNetwork -framework SystemConfiguration -lz -o "$tmp/check"
 pac="$tmp/.ShadowsocksX-NG/gfwlist.js"
-generate() {
-    sed -e 's/__SOCKS5IP__/127.0.0.1/g' -e 's/__SOCKS5PORT__/1086/g' \
-        -e "s/__RULES__/[\"||$1.example\"]/" ShadowsocksX-NG/abp.js > "$pac"
-}
-generate first
+cp ShadowsocksX-NG/abp.js "$tmp/"
+echo '||shared.example' | base64 > "$tmp/.ShadowsocksX-NG/gfwlist.txt"
 CFFIXED_USER_HOME="$tmp" "$tmp/check" "$tmp" > "$tmp/status" &
 pid=$!
 for _ in {1..50}; do
@@ -27,13 +24,24 @@ for _ in {1..50}; do
     sleep 0.1
 done
 grep -q ready "$tmp/status"
+# Legacy wildcard preferences must not open the server while sharing is off.
+address=$(ifconfig | awk '/inet / && $2 !~ /^127\./ {print $2; exit}')
+if [[ -n "$address" ]] && curl --noproxy '*' -s --max-time 2 "http://$address:48090/lan.pac" >/dev/null; then
+    echo "Unexpected remote PAC access" >&2
+    exit 1
+fi
 fetch() {
     curl --noproxy '*' -fsS --max-time 3 -D "$tmp/headers" "http://127.0.0.1:48090/$1" > "$tmp/body"
     grep -qi '^Content-Type: application/x-ns-proxy-autoconfig' "$tmp/headers"
 }
 for domain in first second; do
-    generate "$domain"
+    echo "||$domain.example" > "$tmp/.ShadowsocksX-NG/user-rule.txt"
+    fetch lan.pac
+    grep -Fq "||$domain.example" "$tmp/body"
+    echo "||$domain-local.example" > "$tmp/.ShadowsocksX-NG/user-rule.txt"
     fetch proxy.pac
+    grep -Fq "||$domain-local.example" "$tmp/body"
+    grep -Fq "||shared.example" "$tmp/body"
     cmp "$pac" "$tmp/body"
     fetch lan.pac
     grep -Fq 'var proxy = "SOCKS5 127.0.0.1:50000; SOCKS 127.0.0.1:50000; DIRECT;"' "$tmp/body"
@@ -42,6 +50,6 @@ for domain in first second; do
     fetch 'lan.pac?protocol=socks&port=65000'
     grep -qi '^Cache-Control: no-cache' "$tmp/headers"
     grep -Fq 'var proxy = "SOCKS 127.0.0.1:65000; DIRECT;"' "$tmp/body"
-    grep -Fq "||$domain.example" "$tmp/body"
+    grep -Fq "||$domain-local.example" "$tmp/body"
 done
 echo "PAC server checks passed"

@@ -13,7 +13,7 @@ EOF
 xcrun clang -fobjc-arc -mmacosx-version-min=14.0 -include Cocoa/Cocoa.h -c ShadowsocksX-NG/Utils.m -o "$CHECK_DIR/model-utils.o"
 xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -import-objc-header "$CHECK_DIR/model-bridge.h" \
   Diagnostics/*.swift LANPAC/*.swift ShadowsocksX-NG/ServerProfile.swift Tests/AppModel/ModelCheck.swift Tests/AppModel/LANPACWindowCheck.swift \
-  ShadowsocksX-NG/NotificationName.swift ShadowsocksX-NG/LANPACWindowController.swift \
+  ShadowsocksX-NG/ModeSwitcher.swift ShadowsocksX-NG/NotificationName.swift ShadowsocksX-NG/LANPACWindowController.swift \
   "$CHECK_DIR/model-utils.o" -framework AppKit -framework CoreImage \
   -o "$APP_BUNDLE/Contents/MacOS/ModelCheck"
 cp ShadowsocksX-NG/zh-Hans.lproj/Localizable.strings "$APP_BUNDLE/Contents/Resources/zh-Hans.lproj/"

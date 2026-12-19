@@ -15,6 +15,17 @@ final class SharingTests: XCTestCase {
         defaults.removePersistentDomain(forName: suite)
     }
 
+    func testSavingWhileAlreadyDisabledPreservesAdvancedListeners() {
+        let stale = sharing.endpoint
+        defaults.set(3456, forKey: "LocalHTTP.ListenPort")
+        defaults.set("127.0.0.2", forKey: "LocalHTTP.ListenAddress")
+        defaults.set("127.0.0.3", forKey: "LocalSocks5.ListenAddress")
+        XCTAssertTrue(sharing.save(enabled: false, endpoint: stale))
+        XCTAssertEqual(sharing.endpoint.port, 3456)
+        XCTAssertEqual(defaults.string(forKey: "LocalHTTP.ListenAddress"), "127.0.0.2")
+        XCTAssertEqual(defaults.string(forKey: "LocalSocks5.ListenAddress"), "127.0.0.3")
+    }
+
     func testHTTPSharingEnablesPrivoxyAndLeavesSOCKSLocal() {
         XCTAssertFalse(sharing.enabled)
         XCTAssertEqual(sharing.endpoint, LANProxyEndpoint(protocol: .http, port: 1087))
