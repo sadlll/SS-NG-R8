@@ -25,7 +25,7 @@ class Network {
         if let a = UserDefaults.standard.string(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_ADDRESS),
             let p = UserDefaults.standard.value(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_PORT) as? NSNumber {
             let proxyConfiguration: [AnyHashable : Any] = [kCFNetworkProxiesSOCKSEnable : true,
-                                                           kCFNetworkProxiesSOCKSProxy: a,
+                                                           kCFNetworkProxiesSOCKSProxy: localProxyHost(a),
                                                            kCFNetworkProxiesSOCKSPort: p.intValue]
             configuration.connectionProxyDictionary = proxyConfiguration
         }

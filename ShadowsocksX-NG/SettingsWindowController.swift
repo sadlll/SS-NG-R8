@@ -118,7 +118,7 @@ class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTableVie
     func controlTextDidChange(_ obj: Notification) {
         if let t = obj.object as? NSTextField {
             switch t {
-            case socks5Address, socks5Port, pacAddress, pacAddress, timeout:
+            case socks5Address, socks5Port, pacAddress, pacPort, timeout:
                 advancedChanged = true
                 break
             case httpPort, httpAddress:
