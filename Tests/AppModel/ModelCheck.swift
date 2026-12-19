@@ -61,6 +61,7 @@ enum ModelCheck {
         profile.password = "edited-test-only"
         precondition(profile.currentProxyTestResult == nil)
         precondition(profile.proxyTestSummary.isEmpty)
+        checkLANPACWindow()
         print("App model check passed: localized menu text, per-profile results, invalidation and ZeroTier persistence")
     }
 }

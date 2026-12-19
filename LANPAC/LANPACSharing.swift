@@ -19,17 +19,21 @@ struct LANPACSharing {
         return (1...65535).contains(value) ? value : (scheme == .http ? 1087 : 1086)
     }
 
-    func save(enabled: Bool, endpoint: LANProxyEndpoint) -> Bool {
+    func accepts(_ endpoint: LANProxyEndpoint) -> Bool {
         let http = endpoint.protocol == .http
-        let valid = (1...65535).contains(endpoint.port)
+        return (1...65535).contains(endpoint.port)
             && endpoint.port != port(for: http ? .socks5 : .http)
             && endpoint.port != defaults.integer(forKey: "PacServer.ListenPort")
+    }
+
+    func save(enabled: Bool, endpoint: LANProxyEndpoint) -> Bool {
+        let valid = accepts(endpoint)
         // A conflicting edit must never prevent closing the shared listeners.
         guard !enabled || valid else { return false }
         defaults.set(enabled, forKey: "LANPAC.Enabled")
         if valid {
             defaults.set(endpoint.protocol.rawValue, forKey: "LANPAC.Protocol")
-            defaults.set(endpoint.port, forKey: http ? "LocalHTTP.ListenPort" : "LocalSocks5.ListenPort")
+            defaults.set(endpoint.port, forKey: endpoint.protocol == .http ? "LocalHTTP.ListenPort" : "LocalSocks5.ListenPort")
         }
         updateListeners()
         return true

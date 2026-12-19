@@ -166,3 +166,31 @@
 "Test latency and proxy" = "服务器延迟与代理测试";
 "Node test completed" = "节点测试完成";
 "Proxy available; ping unavailable" = "代理可用，未获得 Ping 回复";
+
+/* LAN PAC */
+"LAN PAC Sharing" = "局域网 PAC 共享";
+"Require Tailscale for proxy routing" = "仅当设备开启 Tailscale 时使用代理";
+"Refresh" = "刷新";
+"LAN PAC" = "局域网 PAC";
+"Proxy" = "代理协议";
+"Port" = "端口";
+"Automatic" = "自动";
+"Probe domain" = "探测域名";
+"Apply" = "应用";
+"Saved links" = "已保存的链接";
+"Other protocols require a reachable proxy on the indicated port." = "其他协议需要在指定端口上有可访问的代理服务。";
+"Sharing opens the PAC and selected proxy ports on all interfaces without authentication. Avoid public Wi-Fi. Allow incoming connections through the macOS firewall on trusted networks." = "共享会在所有网络接口开放 PAC 和所选代理的端口，无需身份验证。请勿在公共 Wi-Fi 下开启共享。在可信网络中，请允许应用通过 macOS 防火墙接收入站连接。";
+"No MagicDNS detected. Enable Tailscale and MagicDNS or enter a probe domain." = "未检测到 MagicDNS。请开启 Tailscale 和 MagicDNS，或填写探测域名。";
+"Unavailable" = "不可用";
+"Choose a free port from 1 to 65535." = "请输入 1 到 65535 之间未被占用的端口。";
+"Enable LAN PAC Sharing to get links." = "请先开启局域网 PAC 共享以获取链接。";
+"Turn on Shadowsocks first." = "请先开启 Shadowsocks。";
+"No network addresses found. Check Wi-Fi or Tailscale and refresh." = "未找到可用地址。请检查 Wi-Fi 或 Tailscale 后刷新。";
+"Default" = "默认";
+"Tailscale required" = "仅限 Tailscale";
+"No gate" = "不限";
+"Copy" = "复制";
+"QR Code" = "二维码";
+"No LAN PAC link available." = "暂无可用的局域网 PAC 链接。";
+"LAN PAC link copied." = "已复制局域网 PAC 链接。";
+"Copy failed." = "复制失败。";

@@ -11,6 +11,7 @@ import UserNotifications
 
 class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
     // MARK: Controllers
+    private var lanPACController: LANPACWindowController?
     var qrcodeWinCtrl: SWBQRCodeWindowController!
     var preferencesWinCtrl: PreferencesWindowController!
     var subscribePreferenceWinCtrl: SubscribePreferenceWindowController!
@@ -186,6 +187,7 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
     
     private func refresh() {
         DispatchQueue.main.async {
+            self.lanPACController?.renderLinks()
             self.updateMainMenu()
             self.updateServersMenu()
             self.updateRunningModeMenu()
@@ -277,24 +279,63 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
         makeToast("Export Command Copied.".localized)
     }
     
+    private func presentQR(_ url: URL, title: String) {
+        qrcodeWinCtrl?.close()
+        qrcodeWinCtrl = SWBQRCodeWindowController(windowNibName: "SWBQRCodeWindowController")
+        qrcodeWinCtrl.qrCode = url.absoluteString
+        qrcodeWinCtrl.title = title
+        qrcodeWinCtrl.showWindow(self)
+        NSApp.activate(ignoringOtherApps: true)
+        qrcodeWinCtrl.window?.makeKeyAndOrderFront(nil)
+    }
+
+    @IBAction func openLANPAC(_ sender: NSMenuItem) {
+        if lanPACController?.window?.isVisible != true {
+            let controller = LANPACWindowController(defaults: .standard) { LANPACDiscovery.refresh($0) }
+            controller.copyLink = { [weak self] in self?.copyPACLink($0) }
+            controller.showQR = { [weak self] in self?.presentQR($0, title: "LAN PAC".localized) }
+            lanPACController = controller
+        }
+        lanPACController?.refresh()
+        lanPACController?.showWindow(self)
+        NSApp.activate(ignoringOtherApps: true)
+        lanPACController?.window?.makeKeyAndOrderFront(self)
+    }
+
+    @IBAction func copyLANPAC(_ sender: NSMenuItem) {
+        let sharing = LANPACSharing(defaults: .standard)
+        guard sharing.enabled else {
+            openLANPAC(sender)
+            makeToast("Enable LAN PAC Sharing to get links.".localized)
+            return
+        }
+        guard sharing.shouldRunPAC else {
+            makeToast("Turn on Shadowsocks first.".localized)
+            return
+        }
+        LANPACDiscovery.refresh { _, entrances in
+            guard sharing.enabled, sharing.shouldRunPAC,
+                  let url = entrances.first.flatMap({ sharing.links(for: $0).first?.url }) else {
+                self.makeToast("No LAN PAC link available.".localized)
+                return
+            }
+            self.copyPACLink(url)
+        }
+    }
+
+    private func copyPACLink(_ url: URL) {
+        NSPasteboard.general.clearContents()
+        let copied = NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        makeToast(copied ? "LAN PAC link copied.".localized : "Copy failed.".localized)
+    }
+
     // MARK: Server submenu function
 
     @IBAction func showQRCodeForCurrentServer(_ sender: NSMenuItem) {
         var errMsg: String?
         if let profile = ServerProfileManager.instance.getActiveProfile() {
-            if profile.isValid() {
-                // Show window
-                DispatchQueue.main.async {
-                    if self.qrcodeWinCtrl != nil{
-                        self.qrcodeWinCtrl.close()
-                    }
-                    self.qrcodeWinCtrl = SWBQRCodeWindowController(windowNibName: "SWBQRCodeWindowController")
-                    self.qrcodeWinCtrl.qrCode = profile.getSSRURL()!.absoluteString
-                    self.qrcodeWinCtrl.title = profile.title()
-                    self.qrcodeWinCtrl.showWindow(self)
-                    NSApp.activate(ignoringOtherApps: true)
-                    self.qrcodeWinCtrl.window?.makeKeyAndOrderFront(nil)
-                }
+            if profile.isValid(), let url = profile.getSSRURL() {
+                DispatchQueue.main.async { self.presentQR(url, title: profile.title()) }
                 return
             } else {
                 errMsg = "Current server profile is not valid.".localized
