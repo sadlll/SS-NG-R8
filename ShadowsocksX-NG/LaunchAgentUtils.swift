@@ -192,23 +192,11 @@ func SyncSSLocal(finish: @escaping(_ success: Bool)->()) {
             finish(suc)
         }
     }
-    var changed: Bool = false
-    changed = changed || generateSSLocalLauchAgentPlist()
-    let mgr = ServerProfileManager.instance
-    if mgr.getActiveProfileId() != "" {
-        if mgr.getActiveProfile() != nil {
-            changed = changed || writeSSLocalConfFile((mgr.getActiveProfile()?.toJsonConfig())!)
-        }
+    _ = generateSSLocalLauchAgentPlist()
+    if let profile = ServerProfileManager.instance.getActiveProfile() {
+        _ = writeSSLocalConfFile(profile.toJsonConfig())
         if UserDefaults.standard.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON) {
-            StartSSLocal { (s) in
-                if s {
-                    ReloadConfSSLocal { (suc) in
-                        Sync(suc)
-                    }
-                } else {
-                    Sync(false)
-                }
-            }
+            ReloadConfSSLocal(finish: Sync)
         } else {
             Sync(true)
         }
@@ -311,7 +299,9 @@ func writePrivoxyConfFile() -> Bool {
         let examplePath = bundle.path(forResource: "privoxy.config.example", ofType: nil)
         var example = try String(contentsOfFile: examplePath!, encoding: .utf8)
         example = example.replacingOccurrences(of: "{http}", with: defaults.string(forKey: USERDEFAULTS_LOCAL_HTTP_LISTEN_ADDRESS)! + ":" + String(defaults.integer(forKey: USERDEFAULTS_LOCAL_HTTP_LISTEN_PORT)))
-        example = example.replacingOccurrences(of: "{socks5}", with: defaults.string(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_ADDRESS)! + ":" + String(defaults.integer(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_PORT)))
+        let host = localProxyHost(defaults.string(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_ADDRESS) ?? "")
+        let port = defaults.integer(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_PORT)
+        example = example.replacingOccurrences(of: "{socks5}", with: "\(host):\(port)")
         example = example.replacingOccurrences(of: "{templdir}", with: NSHomeDirectory() + APP_SUPPORT_DIR + "templates")
         let data = example.data(using: .utf8)
         
@@ -342,24 +332,17 @@ func removePrivoxyConfFile() {
 }
 
 func SyncPrivoxy(finish: @escaping()->()) {
-    var changed: Bool = false
-    changed = changed || generatePrivoxyLauchAgentPlist()
-    let mgr = ServerProfileManager.instance
-    if mgr.getActiveProfileId() != "" {
-        changed = changed || writePrivoxyConfFile()
-        
-        let on = UserDefaults.standard.bool(forKey: USERDEFAULTS_LOCAL_HTTP_ON)
-        if on {
-            ReloadConfPrivoxy { (success) in
-                finish()
-            }
-        } else {
-            StopPrivoxy { (success) in
-                removePrivoxyConfFile()
-                finish()
-            }
+    _ = generatePrivoxyLauchAgentPlist()
+    let defaults = UserDefaults.standard
+    guard defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON),
+          defaults.bool(forKey: USERDEFAULTS_LOCAL_HTTP_ON),
+          ServerProfileManager.instance.getActiveProfile() != nil else {
+        StopPrivoxy { _ in
+            removePrivoxyConfFile()
+            finish()
         }
-    } else {
-        finish()
+        return
     }
+    _ = writePrivoxyConfFile()
+    ReloadConfPrivoxy { _ in finish() }
 }

@@ -8,6 +8,8 @@
 
 #import "ProxyConfHelper.h"
 #import "Configure.h"
+#import "ShadowsocksX_NG-Swift.h"
+#import <netdb.h>
 #import "proxy_conf_helper_version.h"
 
 #define kShadowsocksHelper @"/Library/Application Support/ShadowsocksX-NG-R8/proxy_conf_helper"
@@ -130,15 +132,9 @@ GCDWebServer *webServer = nil;
     }
 }
 
-+ (void)enablePACProxy:(NSString*) PACFilePath {
-    //start server here and then using the string next line
-    //next two lines can open gcdwebserver and work around pac file
-    NSString *PACURLString = [self startPACServer: PACFilePath];//hi 可以切换成定制pac文件路径来达成使用定制文件路径
-    NSURL* url = [NSURL URLWithString: PACURLString];
-//    NSString* urlString = [NSString stringWithFormat:@"%@/.ShadowsocksX-NG/gfwlist.js", NSHomeDirectory()];
-//    NSURL* url = [NSURL fileURLWithPath:urlString];
-
-    NSMutableArray* args = [@[@"--mode", @"auto", @"--pac-url", [url absoluteString]]mutableCopy];
++ (void)enablePACProxy:(NSString*)url {
+    if (!url) return;
+    NSMutableArray* args = [@[@"--mode", @"auto", @"--pac-url", url]mutableCopy];
     
     [self addArguments4ManualSpecifyNetworkServices:args];
     [self callHelper:args];
@@ -159,7 +155,6 @@ GCDWebServer *webServer = nil;
     
     [self addArguments4ManualSpecifyNetworkServices:args];
     [self callHelper:args];
-    [self stopPACServer];
 }
 
 + (void)enableWhiteListProxy {
@@ -178,48 +173,58 @@ GCDWebServer *webServer = nil;
     
     [self addArguments4ManualSpecifyNetworkServices:args];
     [self callHelper:args];
-    [self stopPACServer];
 }
 
-+ (void)disableProxy:(NSString*) PACFilePath {
++ (void)disableProxy {
     NSMutableArray* args = [@[@"--mode", @"off"]mutableCopy];
     [self addArguments4ManualSpecifyNetworkServices:args];
     [self callHelper:args];
-    [self stopPACServer];
 }
 
-+ (NSString*)startPACServer:(NSString*) PACFilePath {
-    //接受参数为以后使用定制PAC文件
-    NSData * originalPACData;
-    NSString * routerPath = @"/proxy.pac";
-    if ([PACFilePath isEqual: @"hi"]) {//用默认路径来代替
-        PACFilePath = [NSString stringWithFormat:@"%@/%@", NSHomeDirectory(), @".ShadowsocksX-NG/gfwlist.js"];
-        originalPACData = [NSData dataWithContentsOfFile: [NSString stringWithFormat:@"%@/%@", NSHomeDirectory(), @".ShadowsocksX-NG/gfwlist.js"]];
-    }else{//用定制路径来代替
-        originalPACData = [NSData dataWithContentsOfFile: [NSString stringWithFormat:@"%@/%@/%@", NSHomeDirectory(), @".ShadowsocksX-NG", PACFilePath]];
-        routerPath = [NSString stringWithFormat:@"/%@",PACFilePath];
-    }
-    [self stopPACServer];
-    webServer = [[GCDWebServer alloc] init];
-    [webServer addHandlerForMethod:@"GET" path: routerPath requestClass:[GCDWebServerRequest class] processBlock:^GCDWebServerResponse *(GCDWebServerRequest *request) {
-        return [GCDWebServerDataResponse responseWithData: originalPACData contentType:@"application/x-ns-proxy-autoconfig"];
-    }
-     ];
++ (nullable NSString*)startPACServer {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    NSString * address = [defaults stringForKey:USERDEFAULTS_PAC_SERVER_LISTEN_ADDRESS];
-    int port = (short)[defaults integerForKey:USERDEFAULTS_PAC_SERVER_LISTEN_PORT];
+    NSInteger port = [defaults integerForKey:USERDEFAULTS_PAC_SERVER_LISTEN_PORT];
+    if (port < 1 || port > UINT16_MAX) port = 8090;
 
-    if (address.length == 0) {
-        address = @"127.0.0.1";
+    // A legacy wildcard address must never opt the user into sharing.
+    BOOL bindToLocalhost = ![defaults boolForKey:@"LANPAC.Enabled"];
+    static BOOL localOnly;
+    if (!webServer.isRunning || webServer.port != port || bindToLocalhost != localOnly) {
+        [self stopPACServer];
+        webServer = [[GCDWebServer alloc] init];
+        [self addPACRoute:@"/proxy.pac" lan:NO];
+        [self addPACRoute:@"/lan.pac" lan:YES];
+        localOnly = bindToLocalhost;
+        NSError *error = nil;
+        if (![webServer startWithOptions:@{GCDWebServerOption_BindToLocalhost:@(bindToLocalhost),
+                                           GCDWebServerOption_Port:@(port)} error:&error]) {
+            NSLog(@"Failed to start PAC server: %@", error);
+            return nil;
+        }
     }
-    // Bind to localhost only when the configured address is a loopback address;
-    // otherwise bind to all interfaces (0.0.0.0) so the PAC file is reachable
-    // from other hosts on the LAN via the configured address.
-    BOOL bindToLocalhost = [address isEqualToString:@"127.0.0.1"] || [address isEqualToString:@"localhost"];
+    return [NSString stringWithFormat:@"http://127.0.0.1:%ld/proxy.pac", (long)port];
+}
 
-    [webServer startWithOptions:@{GCDWebServerOption_BindToLocalhost:@(bindToLocalhost), GCDWebServerOption_Port:@(port)} error:nil];
-
-    return [NSString stringWithFormat:@"%@%@:%d%@",@"http://",address,port,routerPath];
++ (void)addPACRoute:(NSString *)path lan:(BOOL)lan {
+    [webServer addHandlerForMethod:@"GET" path:path requestClass:GCDWebServerRequest.class
+                     processBlock:^GCDWebServerResponse *(GCDWebServerRequest *request) {
+        NSData *data = [PACServer localPAC];
+        if (!data) return [GCDWebServerResponse responseWithStatusCode:404];
+        if (lan) {
+            char host[NI_MAXHOST];
+            NSData *address = request.localAddressData;
+            if (getnameinfo(address.bytes, (socklen_t)address.length, host, sizeof(host),
+                            NULL, 0, NI_NUMERICHOST) != 0) {
+                return [GCDWebServerResponse responseWithStatusCode:500];
+            }
+            data = [PACServer render:data host:@(host) query:request.query];
+            if (!data) return [GCDWebServerResponse responseWithStatusCode:500];
+        }
+        GCDWebServerResponse *response = [GCDWebServerDataResponse responseWithData:data
+            contentType:@"application/x-ns-proxy-autoconfig"];
+        [response setValue:@"no-cache" forAdditionalHeader:@"Cache-Control"];
+        return response;
+    }];
 }
 
 + (void)stopPACServer {

@@ -90,10 +90,22 @@
                         </items>
                     </menu>
                 </menuItem>
+                <menuItem title="Copy LAN PAC Link" id="lan-pc-001">
+                    <modifierMask key="keyEquivalentModifierMask"/>
+                    <connections>
+                        <action selector="copyLANPAC:" target="Voe-Tx-rLC" id="lan-ac-001"/>
+                    </connections>
+                </menuItem>
                 <menuItem title="Proxy Settings" id="prx-st-001">
                     <modifierMask key="keyEquivalentModifierMask"/>
                     <menu key="submenu" title="Proxy Settings" id="prx-st-002">
                         <items>
+                            <menuItem title="LAN PAC…" id="lan-pc-002">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <connections>
+                                    <action selector="openLANPAC:" target="Voe-Tx-rLC" id="lan-ac-002"/>
+                                </connections>
+                            </menuItem>
                             <menuItem title="Update PAC from GFW List" id="prx-st-003">
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <connections>

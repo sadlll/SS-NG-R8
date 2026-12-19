@@ -17,6 +17,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Application function
     
     func applicationDidFinishLaunching(_ aNotification: Notification) {
+        LANPACDiscovery.refresh()
         // Handle ss url scheme
         
         let runningApps = NSWorkspace.shared.runningApplications
@@ -31,13 +32,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     static func stopSSR(finish: @escaping()->()) {
+        UserDefaults.standard.set(false, forKey: USERDEFAULTS_SHADOWSOCKS_ON)
+        ProxyConfHelper.stopPACServer()
         StopSSLocal { (s) in
             StopPrivoxy { (ss) in
-                ProxyConfHelper.stopPACServer()
-                ProxyConfHelper.disableProxy("hi")
-                let defaults = UserDefaults.standard
-                defaults.set(false, forKey: USERDEFAULTS_SHADOWSOCKS_ON)
-                defaults.synchronize()
+                ProxyConfHelper.disableProxy()
                 DispatchQueue.main.async {
                     finish()
                 }
@@ -53,5 +52,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     static func setLauncherStatus(open: Bool) {
         SMLoginItemSetEnabled(LAUNCHER_APPID as CFString, open)
+    }
+}
+
+enum LANPACDiscovery {
+    private static let worker = DispatchQueue(label: "LANPACDiscovery", qos: .utility)
+
+    static func refresh(_ completion: ((TailscaleSelf, [LANPACEntrance]) -> Void)? = nil) {
+        worker.async {
+            let status = OverlayInspector.tailscaleSelf()
+            PACServer.updateMagicDNS(status.magicDNS)
+            let entrances = LANPACEntrance.list(interfaces: LANInterface.snapshot(),
+                                                 ipv4: status.ipv4, magicDNS: status.magicDNS)
+            DispatchQueue.main.async { completion?(status, entrances) }
+        }
     }
 }

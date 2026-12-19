@@ -11,6 +11,7 @@ import UserNotifications
 
 class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
     // MARK: Controllers
+    private var lanPACController: LANPACWindowController?
     var qrcodeWinCtrl: SWBQRCodeWindowController!
     var preferencesWinCtrl: PreferencesWindowController!
     var subscribePreferenceWinCtrl: SubscribePreferenceWindowController!
@@ -94,6 +95,7 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
             USERDEFAULTS_PROXY_EXCEPTIONS: "127.0.0.1,localhost,192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,timestamp.apple.com"
         ])
         
+        LANPACSharing(defaults: defaults).reconcile()
         let notifyCenter = NotificationCenter.default
         notifyCenter.addObserver(forName: NOTIFY_SERVER_PROFILES_CHANGED, object: nil, queue: nil) { (noti) in
             let profileMgr = ServerProfileManager.instance
@@ -115,18 +117,12 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
                 }
             }
         }
-        notifyCenter.addObserver(forName: NOTIFY_ADV_CONF_CHANGED, object: nil, queue: nil) { (noti) in
-            Network.refreshProxySession()
-            SyncSSLocal { (suce) in
-                MainMenuManager.applyConfig { (s) in
-                    self.refresh()
-                }
-            }
-        }
-        notifyCenter.addObserver(forName: NOTIFY_HTTP_CONF_CHANGED, object: nil, queue: nil) { (noti) in
-            SyncPrivoxy {
-                MainMenuManager.applyConfig { (s) in
-                    self.refresh()
+        for notification in [NOTIFY_ADV_CONF_CHANGED, NOTIFY_HTTP_CONF_CHANGED] {
+            notifyCenter.addObserver(forName: notification, object: nil, queue: .main) { _ in
+                LANPACSharing(defaults: .standard).reconcile()
+                Network.refreshProxySession()
+                SyncSSLocal { _ in
+                    MainMenuManager.applyConfig { _ in self.refresh() }
                 }
             }
         }
@@ -191,6 +187,7 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
     
     private func refresh() {
         DispatchQueue.main.async {
+            self.lanPACController?.renderLinks()
             self.updateMainMenu()
             self.updateServersMenu()
             self.updateRunningModeMenu()
@@ -238,12 +235,10 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
         let defaults = UserDefaults.standard
         defaults.set(!defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON), forKey: USERDEFAULTS_SHADOWSOCKS_ON)
         defaults.synchronize()
-        MainMenuManager.applyConfig { (suc) in
-            SyncSSLocal { (s) in
-                DispatchQueue.main.async {
-                    finish(true)
-                }
-            }
+        if defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON) {
+            SyncSSLocal { _ in MainMenuManager.applyConfig(finish: finish) }
+        } else {
+            MainMenuManager.applyConfig(finish: finish)
         }
     }
     
@@ -267,10 +262,11 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
         let s5address = d.string(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_ADDRESS)
         let s5port = d.integer(forKey: USERDEFAULTS_LOCAL_SOCKS5_LISTEN_PORT)
         
-        var command = "export ALL_PROXY=socks5://\(s5address ?? "127.0.0.1"):\(s5port);export no_proxy=localhost;"
+        var command = "export ALL_PROXY=socks5://\(localProxyHost(s5address ?? "")):\(s5port);export no_proxy=localhost;"
         
         if d.bool(forKey: USERDEFAULTS_LOCAL_HTTP_ON) {
-            if let a = address {
+            if let address {
+                let a = localProxyHost(address)
                 command = "export http_proxy=http://\(a):\(port);export https_proxy=http://\(a):\(port);"
             } else {
                 makeToast("Export Command Copied Failed.".localized)
@@ -283,24 +279,69 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
         makeToast("Export Command Copied.".localized)
     }
     
+    private func presentQR(_ url: URL, title: String) {
+        qrcodeWinCtrl?.close()
+        qrcodeWinCtrl = SWBQRCodeWindowController(windowNibName: "SWBQRCodeWindowController")
+        qrcodeWinCtrl.qrCode = url.absoluteString
+        qrcodeWinCtrl.title = title
+        qrcodeWinCtrl.showWindow(self)
+        NSApp.activate(ignoringOtherApps: true)
+        qrcodeWinCtrl.window?.makeKeyAndOrderFront(nil)
+    }
+
+    @IBAction func openLANPAC(_ sender: NSMenuItem) {
+        if lanPACController?.window?.isVisible != true {
+            let controller = LANPACWindowController(defaults: .standard, ensureServer: {
+                ProxyConfHelper.startPACServer() != nil
+            }) { LANPACDiscovery.refresh($0) }
+            controller.copyLink = { [weak self] in self?.copyPACLink($0) }
+            controller.showQR = { [weak self] in self?.presentQR($0, title: "LAN PAC".localized) }
+            lanPACController = controller
+        }
+        lanPACController?.refresh()
+        lanPACController?.showWindow(self)
+        NSApp.activate(ignoringOtherApps: true)
+        lanPACController?.window?.makeKeyAndOrderFront(self)
+    }
+
+    @IBAction func copyLANPAC(_ sender: NSMenuItem) {
+        let sharing = LANPACSharing(defaults: .standard)
+        guard sharing.enabled else {
+            openLANPAC(sender)
+            makeToast("Enable LAN PAC Sharing to get links.".localized)
+            return
+        }
+        guard sharing.shouldRunPAC else {
+            makeToast("Turn on Shadowsocks first.".localized)
+            return
+        }
+        LANPACDiscovery.refresh { _, entrances in
+            guard sharing.enabled, sharing.shouldRunPAC,
+                  let url = entrances.first.flatMap({ sharing.links(for: $0).first?.url }) else {
+                self.makeToast("No LAN PAC link available.".localized)
+                return
+            }
+            guard ProxyConfHelper.startPACServer() != nil else {
+                self.makeToast(LANPACWindowController.serverError)
+                return
+            }
+            self.copyPACLink(url)
+        }
+    }
+
+    private func copyPACLink(_ url: URL) {
+        NSPasteboard.general.clearContents()
+        let copied = NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        makeToast(copied ? "LAN PAC link copied.".localized : "Copy failed.".localized)
+    }
+
     // MARK: Server submenu function
 
     @IBAction func showQRCodeForCurrentServer(_ sender: NSMenuItem) {
         var errMsg: String?
         if let profile = ServerProfileManager.instance.getActiveProfile() {
-            if profile.isValid() {
-                // Show window
-                DispatchQueue.main.async {
-                    if self.qrcodeWinCtrl != nil{
-                        self.qrcodeWinCtrl.close()
-                    }
-                    self.qrcodeWinCtrl = SWBQRCodeWindowController(windowNibName: "SWBQRCodeWindowController")
-                    self.qrcodeWinCtrl.qrCode = profile.getSSRURL()!.absoluteString
-                    self.qrcodeWinCtrl.title = profile.title()
-                    self.qrcodeWinCtrl.showWindow(self)
-                    NSApp.activate(ignoringOtherApps: true)
-                    self.qrcodeWinCtrl.window?.makeKeyAndOrderFront(nil)
-                }
+            if profile.isValid(), let url = profile.getSSRURL() {
+                DispatchQueue.main.async { self.presentQR(url, title: profile.title()) }
                 return
             } else {
                 errMsg = "Current server profile is not valid.".localized
@@ -774,42 +815,26 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
     
     static func applyConfig(finish: @escaping(_ success: Bool)->()) {
         let defaults = UserDefaults.standard
-        let isOn = defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON)
-        let mode = defaults.string(forKey: USERDEFAULTS_SHADOWSOCKS_RUNNING_MODE)
-        
-        if isOn {
-            StartSSLocal { (s) in
-                if s {
-                    StartPrivoxy { (ss) in
-                        if ss {
-                            if mode == "auto" {
-                                ProxyConfHelper.disableProxy("hi")
-                                DispatchQueue.main.asyncAfter(deadline: DispatchTime.now()+0.5) {
-                                    ProxyConfHelper.enablePACProxy("hi")
-                                }
-                            } else if mode == "global" {
-                                ProxyConfHelper.disableProxy("hi")
-                                ProxyConfHelper.enableGlobalProxy()
-                            } else if mode == "manual" {
-                                ProxyConfHelper.disableProxy("hi")
-                            } else if mode == "whiteList" {
-                                ProxyConfHelper.disableProxy("hi")
-                                ProxyConfHelper.enableWhiteListProxy()//新白名单基于GlobalMode
-                            }
-                            finish(true)
-                        } else {
-                            finish(false)
-                        }
-                    }
-                } else {
-                    finish(false)
-                }
-            }
-        } else {
-            AppDelegate.stopSSR {
-                finish(true)
-            }
+        guard defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON) else {
+            AppDelegate.stopSSR { finish(true) }
+            return
         }
+
+        // Changing macOS proxy settings must not interrupt an active LAN PAC listener.
+        let required = LANPACSharing(defaults: defaults).shouldRunPAC
+        let url = required ? ProxyConfHelper.startPACServer() : nil
+        if !required { ProxyConfHelper.stopPACServer() }
+        if required && url == nil {
+            postUserNotification(title: LANPACWindowController.serverError)
+        }
+        ProxyConfHelper.disableProxy()
+        switch defaults.string(forKey: USERDEFAULTS_SHADOWSOCKS_RUNNING_MODE) {
+        case "auto": if let url { ProxyConfHelper.enablePACProxy(url) }
+        case "global": ProxyConfHelper.enableGlobalProxy()
+        case "whiteList": ProxyConfHelper.enableWhiteListProxy()
+        default: break
+        }
+        finish(!required || url != nil)
     }
     
     @IBAction func quitApp(_ sender: NSMenuItem) {
@@ -869,6 +894,29 @@ class MainMenuManager: NSObject, UNUserNotificationCenterDelegate {
             speedItem.length = 70
         } else {
             speedItem.length = NSStatusItem.variableLength
+        }
+    }
+}
+
+extension Mode {
+    static func switchTo(_ mode: Mode) {
+        let defaults = UserDefaults.standard
+        let change = mode.select(in: defaults)
+        guard change != .unchanged else { return }
+
+        func apply() {
+            MainMenuManager.applyConfig { _ in
+                NotificationCenter.default.post(name: NOTIFY_UPDATE_RUNNING_MODE_MENU, object: nil)
+            }
+        }
+
+        // Only ss-local consumes the ACL launch argument. Privoxy stays connected.
+        if change == .reloadSSLocal && defaults.bool(forKey: USERDEFAULTS_SHADOWSOCKS_ON),
+           ServerProfileManager.instance.getActiveProfile() != nil {
+            _ = generateSSLocalLauchAgentPlist()
+            ReloadConfSSLocal { _ in apply() }
+        } else {
+            apply()
         }
     }
 }

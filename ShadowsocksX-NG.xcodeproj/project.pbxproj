@@ -35,6 +35,10 @@
 		9B3FFF0D1D05FEB30019A709 /* Utils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B3FFF0C1D05FEB30019A709 /* Utils.swift */; };
 		9B3FFF141D0705810019A709 /* NotificationName.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B3FFF131D0705810019A709 /* NotificationName.swift */; };
 		9B3FFF1E1D0732660019A709 /* Utils.m in Sources */ = {isa = PBXBuildFile; fileRef = 9B3FFF1D1D0732660019A709 /* Utils.m */; };
+		A14A00001D08826E0019A709 /* LANPACRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14B00001D08826E0019A709 /* LANPACRenderer.swift */; };
+		A14A00051D08826E0019A709 /* LANPACSharing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14B00051D08826E0019A709 /* LANPACSharing.swift */; };
+		A14A00001D08826E0019A719 /* LANPACEntrance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14B00001D08826E0019A719 /* LANPACEntrance.swift */; };
+		A14A00011D08826E0019A709 /* PACServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14B00011D08826E0019A709 /* PACServer.swift */; };
 		9B3FFF211D08826E0019A709 /* PACUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B3FFF201D08826E0019A709 /* PACUtils.swift */; };
 		9B3FFF231D088E8D0019A709 /* abp.js in Resources */ = {isa = PBXBuildFile; fileRef = 9B3FFF221D088E8D0019A709 /* abp.js */; };
 		9B3FFF271D0898EB0019A709 /* gfwlist.txt in Resources */ = {isa = PBXBuildFile; fileRef = 9B3FFF261D0898EB0019A709 /* gfwlist.txt */; };
@@ -67,6 +71,7 @@
 		BE6B3C8A246AE294000286B0 /* ModeSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE6B3C89246AE294000286B0 /* ModeSwitcher.swift */; };
 		BE76C2CC24277EAC00FB3516 /* NetSpeedMonitor.m in Sources */ = {isa = PBXBuildFile; fileRef = BE76C2CB24277EAC00FB3516 /* NetSpeedMonitor.m */; };
 		BEAA0EDD244B273A00809ADD /* MainMenuManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEAA0EDC244B273A00809ADD /* MainMenuManager.swift */; };
+		D9B2C8AD244B273A00809ADD /* LANPACWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9B2C8AC244B273A00809ADD /* LANPACWindowController.swift */; };
 		BEAE65F02471614900995D48 /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEAE65EE2471614900995D48 /* SettingsWindowController.swift */; };
 		BEAE65F12471614900995D49 /* UserRulesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEAE65EF2471614900995D49 /* UserRulesController.swift */; };
 		C6D429931DA75988002A5711 /* install_privoxy.sh in Resources */ = {isa = PBXBuildFile; fileRef = C6D4298E1DA75988002A5711 /* install_privoxy.sh */; };
@@ -165,6 +170,10 @@
 		9B3FFF131D0705810019A709 /* NotificationName.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NotificationName.swift; sourceTree = "<group>"; };
 		9B3FFF1D1D0732660019A709 /* Utils.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = Utils.m; sourceTree = "<group>"; };
 		9B3FFF1F1D0734060019A709 /* Utils.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Utils.h; sourceTree = "<group>"; };
+		A14B00001D08826E0019A709 /* LANPACRenderer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = LANPACRenderer.swift; path = ../LANPAC/LANPACRenderer.swift; sourceTree = "<group>"; };
+		A14B00051D08826E0019A709 /* LANPACSharing.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = LANPACSharing.swift; path = ../LANPAC/LANPACSharing.swift; sourceTree = "<group>"; };
+		A14B00001D08826E0019A719 /* LANPACEntrance.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = LANPACEntrance.swift; path = ../LANPAC/LANPACEntrance.swift; sourceTree = "<group>"; };
+		A14B00011D08826E0019A709 /* PACServer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PACServer.swift; sourceTree = "<group>"; };
 		9B3FFF201D08826E0019A709 /* PACUtils.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PACUtils.swift; sourceTree = "<group>"; };
 		9B3FFF221D088E8D0019A709 /* abp.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = abp.js; sourceTree = "<group>"; };
 		9B3FFF261D0898EB0019A709 /* gfwlist.txt */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = gfwlist.txt; sourceTree = "<group>"; };
@@ -208,6 +217,7 @@
 		BE76C2CA24277EAB00FB3516 /* NetSpeedMonitor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NetSpeedMonitor.h; sourceTree = "<group>"; };
 		BE76C2CB24277EAC00FB3516 /* NetSpeedMonitor.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = NetSpeedMonitor.m; sourceTree = "<group>"; };
 		BEAA0EDC244B273A00809ADD /* MainMenuManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenuManager.swift; sourceTree = "<group>"; };
+		D9B2C8AC244B273A00809ADD /* LANPACWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LANPACWindowController.swift; sourceTree = "<group>"; };
 		BEAE65EE2471614900995D48 /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
 		BEAE65EF2471614900995D49 /* UserRulesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserRulesController.swift; sourceTree = "<group>"; };
 		BEFD0E63246441E600DA6510 /* Configure.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Configure.h; sourceTree = "<group>"; };
@@ -338,6 +348,7 @@
 				9B07EFB01D048E900052D9DF /* Support Files */,
 				9B0BFFE81D0460A70040E62B /* AppDelegate.swift */,
 				BEAA0EDC244B273A00809ADD /* MainMenuManager.swift */,
+				D9B2C8AC244B273A00809ADD /* LANPACWindowController.swift */,
 				9B0BFFEC1D0460A70040E62B /* MainMenu.xib */,
 				9BEEF06D1D04DCE400FC52B3 /* ServerProfile.swift */,
 				9BEEF06F1D04DDB100FC52B3 /* ServerProfileManager.swift */,
@@ -347,6 +358,10 @@
 				BE61A1E0245BFE8E0007FB64 /* SpeedTools.swift */,
 				9BEEF0771D04FE8A00FC52B3 /* LaunchAgentUtils.swift */,
 				9B3FFF0C1D05FEB30019A709 /* Utils.swift */,
+				A14B00001D08826E0019A709 /* LANPACRenderer.swift */,
+				A14B00051D08826E0019A709 /* LANPACSharing.swift */,
+				A14B00001D08826E0019A719 /* LANPACEntrance.swift */,
+				A14B00011D08826E0019A709 /* PACServer.swift */,
 				9B3FFF201D08826E0019A709 /* PACUtils.swift */,
 				083BF8351D82742200831C68 /* PingClient.swift */,
 				D1A600000000000000000001 /* ProxyProbe.swift */,
@@ -653,6 +668,11 @@
 				E8B5698A2456C900001DA9A7 /* Network.swift in Sources */,
 				BE492025242F412900A6C78E /* tcping.swift in Sources */,
 				BEAA0EDD244B273A00809ADD /* MainMenuManager.swift in Sources */,
+				D9B2C8AD244B273A00809ADD /* LANPACWindowController.swift in Sources */,
+				A14A00001D08826E0019A709 /* LANPACRenderer.swift in Sources */,
+				A14A00051D08826E0019A709 /* LANPACSharing.swift in Sources */,
+				A14A00001D08826E0019A719 /* LANPACEntrance.swift in Sources */,
+				A14A00011D08826E0019A709 /* PACServer.swift in Sources */,
 				9B3FFF211D08826E0019A709 /* PACUtils.swift in Sources */,
 				9B3FFF141D0705810019A709 /* NotificationName.swift in Sources */,
 				BE61A1E1245BFE8E0007FB64 /* SpeedTools.swift in Sources */,
@@ -893,7 +913,7 @@
 					"$(PROJECT_DIR)",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 2.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.qiuyuzhou.ShadowsocksX-NG";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -932,7 +952,7 @@
 					"$(PROJECT_DIR)",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.2.0;
+				MARKETING_VERSION = 2.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.qiuyuzhou.ShadowsocksX-NG";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";

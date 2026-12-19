@@ -130,3 +130,32 @@
 "Test latency and proxy" = "Test latency and proxy";
 "Node test completed" = "Node test completed";
 "Proxy available; ping unavailable" = "Proxy available; no ping replies";
+
+/* LAN PAC */
+"LAN PAC Sharing" = "LAN PAC Sharing";
+"Require Tailscale for proxy routing" = "Require Tailscale for proxy routing";
+"Refresh" = "Refresh";
+"LAN PAC" = "LAN PAC";
+"Proxy" = "Proxy";
+"Port" = "Port";
+"Automatic" = "Automatic";
+"Probe domain" = "Probe domain";
+"Apply" = "Apply";
+"Saved links" = "Saved links";
+"Other protocols require a reachable proxy on the indicated port." = "Other protocols require a reachable proxy on the indicated port.";
+"Sharing opens the PAC and selected proxy ports on all interfaces without authentication. Avoid public Wi-Fi. Allow incoming connections through the macOS firewall on trusted networks." = "Sharing opens the PAC and selected proxy ports on all interfaces without authentication. Avoid public Wi-Fi. Allow incoming connections through the macOS firewall on trusted networks.";
+"No MagicDNS detected. Gated links can only check the client IP. Enter a probe domain." = "No MagicDNS detected. Gated links can only check the client IP. Enter a probe domain.";
+"Unavailable" = "Unavailable";
+"Choose a free port from 1 to 65535." = "Choose a free port from 1 to 65535.";
+"Enable LAN PAC Sharing to get links." = "Enable LAN PAC Sharing to get links.";
+"Turn on Shadowsocks first." = "Turn on Shadowsocks first.";
+"No network addresses found. Check Wi-Fi or Tailscale and refresh." = "No network addresses found. Check Wi-Fi or Tailscale and refresh.";
+"Default" = "Default";
+"Tailscale required" = "Tailscale required";
+"No gate" = "No gate";
+"Copy" = "Copy";
+"QR Code" = "QR Code";
+"No LAN PAC link available." = "No LAN PAC link available.";
+"LAN PAC link copied." = "LAN PAC link copied.";
+"Copy failed." = "Copy failed.";
+"Cannot start PAC server. Check the PAC port in Advanced Settings." = "Cannot start PAC server. Check the PAC port in Advanced Settings.";

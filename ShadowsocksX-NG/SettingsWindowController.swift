@@ -118,7 +118,7 @@ class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTableVie
     func controlTextDidChange(_ obj: Notification) {
         if let t = obj.object as? NSTextField {
             switch t {
-            case socks5Address, socks5Port, pacAddress, pacAddress, timeout:
+            case socks5Address, socks5Port, pacAddress, pacPort, timeout:
                 advancedChanged = true
                 break
             case httpPort, httpAddress:
@@ -179,7 +179,7 @@ class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTableVie
     
     @IBAction func hardwareSave(_ sender: NSButton) {
         if hardwareChanged {
-            ProxyConfHelper.disableProxy("hi")
+            ProxyConfHelper.disableProxy()
             
             let defaults = UserDefaults.standard
             defaults.setValue(selectedNetworkServices.allObjects, forKeyPath: USERDEFAULTS_PROXY4_NETWORK_SERVICES)
@@ -194,7 +194,7 @@ class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTableVie
     
     @IBAction func advancedSaveTap(_ sender: NSButton) {
         if advancedChanged {
-            ProxyConfHelper.disableProxy("hi")
+            ProxyConfHelper.disableProxy()
             NotificationCenter.default.post(name: NOTIFY_ADV_CONF_CHANGED, object: nil)
             advancedChanged = false
         }
