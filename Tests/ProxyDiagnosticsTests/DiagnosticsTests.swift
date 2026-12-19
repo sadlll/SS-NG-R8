@@ -87,6 +87,27 @@ final class DiagnosticsTests: XCTestCase {
         let status = OverlayInspector.tailscaleStatus(executable: executable.path, environment: finderEnvironment)
         XCTAssertEqual(status?["BackendState"] as? String, "Running")
         XCTAssertEqual(status?["Inherited"] as? String, "preserved")
+        func discover(_ state: String, magic: Bool) throws -> TailscaleSelf {
+            let cli = """
+            #!/bin/sh
+            [ "$TAILSCALE_BE_CLI" = 1 ] || exit 1
+            echo '{"BackendState":"\(state)","Self":{"DNSName":"mac.ts.net.","TailscaleIPs":["fd::1","100.80.1.2"]},"CurrentTailnet":{"MagicDNSEnabled":\(magic)}}'
+            """
+            try cli.write(to: executable, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+            return OverlayInspector.tailscaleSelf(executable: executable.path)
+        }
+        let mac = try discover("Running", magic: true)
+        XCTAssertTrue(mac.running)
+        XCTAssertEqual(mac.ipv4, "100.80.1.2")
+        XCTAssertEqual(mac.magicDNS, "mac.ts.net")
+        let disabled = try discover("Running", magic: false)
+        XCTAssertTrue(disabled.running)
+        XCTAssertNil(disabled.magicDNS)
+        let stopped = try discover("Stopped", magic: true)
+        XCTAssertFalse(stopped.running)
+        XCTAssertNil(stopped.ipv4)
+        XCTAssertNil(stopped.magicDNS)
     }
 
     func testNewFailureReplacesCachedSuccessAndAnEditedProfileRejectsOldResults() {

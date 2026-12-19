@@ -119,7 +119,35 @@ struct OverlayConnection {
     }
 }
 
+struct TailscaleSelf {
+    var running = false
+    var ipv4: String?
+    var magicDNS: String?
+}
+
 final class OverlayInspector {
+    private static var tailscaleCLI: String? {
+        ["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/opt/homebrew/bin/tailscale",
+         "/usr/local/bin/tailscale"].first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    static func tailscaleSelf(executable: String? = tailscaleCLI) -> TailscaleSelf {
+        guard let executable, let status = tailscaleStatus(executable: executable),
+              status["BackendState"] as? String == "Running" else { return TailscaleSelf() }
+        let node = status["Self"] as? [String: Any]
+        let addresses = node?["TailscaleIPs"] as? [String] ?? []
+        let ipv4 = addresses.first { address in
+            var ip = in_addr()
+            return inet_pton(AF_INET, address, &ip) == 1
+        }
+        let network = status["CurrentTailnet"] as? [String: Any]
+        var name = node?["DNSName"] as? String ?? ""
+        if name.hasSuffix(".") { name.removeLast() }
+        let disabled = network?["MagicDNSEnabled"] as? Bool == false
+        return TailscaleSelf(running: true, ipv4: ipv4, magicDNS: disabled || name.isEmpty ? nil : name)
+    }
+
+
     private let cancellation: ProbeCancellation
 
     init(cancellation: ProbeCancellation = ProbeCancellation()) { self.cancellation = cancellation }
@@ -172,8 +200,7 @@ final class OverlayInspector {
         } else { return unknown }
         guard !addresses.isEmpty else { return unknown }
 
-        let tailscaleCLI = executable(["/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"])
-        let status = tailscaleCLI.flatMap { Self.tailscaleStatus(executable: $0, cancellation: cancellation) }
+        let status = Self.tailscaleCLI.flatMap { Self.tailscaleStatus(executable: $0, cancellation: cancellation) }
         let peers = status?["BackendState"] as? String == "Running"
             ? ((status?["Peer"] as? [String: [String: Any]])?.values.map { $0 } ?? []) : []
         let zeroTierCLI = executable(["/usr/local/bin/zerotier-cli", "/opt/homebrew/bin/zerotier-cli"])
